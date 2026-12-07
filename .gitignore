@@ -1,0 +1,3 @@
+# per-vault settings: never commit
+data.json
+*.bak-*

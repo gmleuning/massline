@@ -2,24 +2,25 @@
 /*
  * Massline: the endless list and the cadre of ten, spun off from CORE.
  *
- * The list is one markdown file (0_MASSLINE.md), in the format massline.html wrote:
- *   > - [ ] `2026-12-01` Email Vernadette, Patty, Fernando ^m-3f9a      (cadre, in the callout)
- *   - [ ] `2027-01-02 20:00` University of Kentucky                     (massline)
- *   - [x] `2026-12-05` email veda about the archive                     (finished, dated by when)
+ * The list is one markdown file (Massline.md by default), made on first use, in this format:
+ *   > - [ ] `2026-12-01` Send the chapter to the editors ^m-3f9a      (cadre, in the callout)
+ *   - [ ] `2027-01-02 20:00` Grant application                         (massline)
+ *   - [x] `2026-12-05` Ask about the archive                           (finished, dated by when)
  * Title, date, cadre and done live on the line. An item that has a page carries a hidden block id
  * at the end of its line (^m-3f9a). Its page, in the pages folder, holds the same id in its
  * `massline` property, plus `attached` (desks, articles, projects, notes; the first one is where the
  * desk's cadre click goes), `subdeadlines`, and whatever notes you write under the control strip.
  *
- * CORE, when it is enabled, reads and writes the list through app.plugins.plugins.massline.api.
+ * The writing desk (corpus.o, or the older CORE), when it is enabled, reads and writes the list through
+ * app.plugins.plugins.massline.api, and lends its desks and projects as things to attach.
  * Plain CommonJS, no build step.
  */
 const obsidian = require('obsidian');
-const { Plugin, ItemView, Notice, PluginSettingTab, Setting, TFile, TFolder, normalizePath, MarkdownRenderChild, FuzzySuggestModal } = obsidian;
+const { ItemView, Notice, PluginSettingTab, Setting, TFile, TFolder, normalizePath, MarkdownRenderChild, FuzzySuggestModal } = obsidian;
 
 const VIEW = 'massline-view';
 const BLOCK = 'massline';
-const DEFAULTS = { masslineFile: '_Dome/_Massline/0_MASSLINE.md', pagesFolder: '_Dome/_Massline/Items', cadreSize: 10, hideProps: true };
+const DEFAULTS = { masslineFile: 'Massline.md', pagesFolder: 'Massline items', cadreSize: 10, hideProps: true };
 
 // ================================================================ dates (as massline.html read them)
 const pad = n => ('0' + n).slice(-2);
@@ -149,7 +150,7 @@ function toMarkdown(items, size) {
 }
 
 // ================================================================ sub-deadlines and attachments, as page properties
-/** "[ ] 2026-12-10 14:00 draft to Fernando" -> {done, due, time, text} */
+/** "[ ] 2026-12-10 14:00 draft to the editors" -> {done, due, time, text} */
 function parseSub(s) {
   let rest = String(s == null ? '' : s).trim(), done = false;
   const m = /^\[( |x|X)\]\s*(.*)$/.exec(rest);
@@ -161,19 +162,19 @@ const subString = s => `[${s.done ? 'x' : ' '}] ` + (s.due ? whenOf(s) + ' ' : '
 const asList = v => v == null || v === '' ? [] : Array.isArray(v) ? v.map(String).filter(Boolean) : [String(v)];
 
 // ================================================================ the plugin
-module.exports = class MasslinePlugin extends Plugin {
+module.exports = class MasslinePlugin extends obsidian.Plugin {
   async onload() {
     this.settings = Object.assign({}, DEFAULTS, await this.loadData());
     this.items = [];
     this.events = new obsidian.Events();
-    this.api = this.makeApi();
+    this.api = makeApi(this);
     this.registerView(VIEW, leaf => new MasslineView(leaf, this));
     this.registerMarkdownCodeBlockProcessor(BLOCK, (src, el, ctx) => ctx.addChild(new Strip(el, this, ctx.sourcePath)));
     this.addSettingTab(new MasslineSettings(this.app, this));
     this.addRibbonIcon('list-checks', 'Open the Massline', () => this.open(true));
-    this.addCommand({ id: 'open', name: 'Open the Massline', callback: () => this.open(true) });
+    this.addCommand({ id: 'open', name: 'Open the list', callback: () => this.open(true) });
     this.addCommand({ id: 'open-item-page', name: 'Open an item\'s page', callback: () => new ItemSuggest(this.app, this, t => this.openPage(t)).open() });
-    this.addCommand({ id: 'attach-to-item', name: 'Attach this note to a Massline item', checkCallback: chk => {
+    this.addCommand({ id: 'attach-to-item', name: 'Attach this note to an item', checkCallback: chk => {
       const f = this.app.workspace.getActiveFile(); if (!f) return false;
       if (!chk) new ItemSuggest(this.app, this, async t => { await this.attach(t, this.linkRef(f)); new Notice(`Attached to ${unlink(t.text)}`); }).open();
       return true;
@@ -190,8 +191,12 @@ module.exports = class MasslinePlugin extends Plugin {
   onunload() { document.body.removeClass('ml-hide-props'); }
   async saveSettings() { await this.saveData(this.settings); document.body.toggleClass('ml-hide-props', !!this.settings.hideProps); this.loaded = false; await this.reload(true); }
 
-  /** CORE, if it is enabled: desks, projects and opening them. */
-  core() { const c = this.app.plugins && this.app.plugins.getPlugin && this.app.plugins.getPlugin('core'); return c && typeof c.deskChoices === 'function' ? c : null; }
+  /** The writing desk, if one is enabled (corpus.o, or the older CORE): desks, projects and opening them. */
+  core() {
+    const get = id => this.app.plugins && this.app.plugins.getPlugin && this.app.plugins.getPlugin(id);
+    for (const id of ['corpus-o', 'core']) { const c = get(id); if (c && typeof c.deskChoices === 'function') return c; }
+    return null;
+  }
   size() { return Math.max(1, +this.settings.cadreSize || 10); }
 
   // ------------------------------------------------------------ list
@@ -209,9 +214,18 @@ module.exports = class MasslinePlugin extends Plugin {
   }
   changed() { this.events.trigger('changed'); }
   /** Read the file fresh, change the items, write it back. fn returning false cancels. */
+  /** The list file, made (with its folders) if it doesn't exist yet. */
+  async ensureFile() {
+    let f = this.file();
+    if (f) return f;
+    const path = this.listPath(), dir = path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
+    if (dir) await this.ensureFolder(dir);
+    try { f = await this.app.vault.create(path, toMarkdown([], this.size())); } catch (e) { new Notice('Could not make the Massline file at ' + path + ': ' + (e && e.message || e)); return null; }
+    return f;
+  }
   async mutate(fn) {
-    const f = this.file();
-    if (!f) { new Notice('Massline file not found: ' + this.settings.masslineFile); return false; }
+    const f = await this.ensureFile();
+    if (!f) return false;
     let ok = true;
     await this.app.vault.process(f, text => {
       const ts = parseList(text);
@@ -359,7 +373,7 @@ module.exports = class MasslinePlugin extends Plugin {
     const dm = /^desk:(.+)$/.exec(s);
     if (dm) {
       const id = dm[1];
-      if (!core) return { kind: 'missing', label: id, open: () => new Notice('CORE is not enabled, so desks can\'t open.') };
+      if (!core) return { kind: 'missing', label: id, open: () => new Notice('corpus.o is not enabled, so desks can\'t open.') };
       return { kind: 'desk', label: core.deskName(id), open: () => core.openDeskId(id) };
     }
     const lp = this.linkpath(s) || s;
@@ -419,9 +433,10 @@ module.exports = class MasslinePlugin extends Plugin {
     return leaf;
   }
 
-  // ------------------------------------------------------------ what CORE (or anything else) calls
-  makeApi() {
-    const P = this;
+};
+
+// ================================================================ what corpus.o (or anything else) calls: app.plugins.getPlugin('massline').api
+function makeApi(P) {
     return {
       version: 1,
       file: () => P.file(),
@@ -449,8 +464,7 @@ module.exports = class MasslinePlugin extends Plugin {
       off: (name, ref) => P.events.offref(ref),
       parseWhen, whenOf, parseList, toMarkdown,
     };
-  }
-};
+}
 
 // ================================================================ pickers
 class ChoiceSuggest extends FuzzySuggestModal {
@@ -609,13 +623,13 @@ class MasslineView extends ItemView {
 
     this.registerEvent(P.events.on('changed', () => this.render()));
     if (!P.loaded) await P.reload(); else this.render();
-    setTimeout(() => ti.focus(), 50);
+    window.setTimeout(() => ti.focus(), 50);
   }
   render() {
     const P = this.plugin;
     if (!this.cadre) return;
     this.backEl.toggle(!!P.core());
-    if (!P.file()) { this.counter.setText(`Not found: ${P.settings.masslineFile}`); return; }
+    if (!P.file()) this.counter.setText(`${P.settings.masslineFile} is made when you add the first item`);
     const live = P.items.filter(t => !t.done);
     const cadre = live.filter(t => t.cadre).sort(byDate);
     const mass = live.filter(t => !t.cadre).sort(byDate);
@@ -633,7 +647,7 @@ class MasslineView extends ItemView {
     this.fin.toggle(!!fin.length);
     this.finLabel.setText('Finished — ' + fin.length);
     const over = live.filter(t => daysOut(t.due) < 0).length;
-    this.counter.setText(live.length + ' live' + (over ? ' · ' + over + ' overdue' : ''));
+    if (P.file()) this.counter.setText(live.length + ' live' + (over ? ' · ' + over + ' overdue' : ''));
   }
   row(ul, t) {
     const P = this.plugin;
@@ -674,7 +688,7 @@ class Strip extends MarkdownRenderChild {
   }
   draw() {
     const P = this.plugin, el = this.containerEl;
-    const active = document.activeElement;
+    const active = activeDocument.activeElement;
     if (active && el.contains(active) && active.hasClass('ml-keep') && active.value) return;   // don't wipe what's being typed
     el.empty();
     const root = el.createDiv({ cls: 'ml-strip' });
@@ -753,7 +767,7 @@ class Strip extends MarkdownRenderChild {
       x.onclick = () => P.setSubs(item, subs.filter((y, j) => j !== k));
     });
     const addRow = sec.createDiv({ cls: 'ml-sub-add' });
-    const ti = addRow.createEl('input', { type: 'text', cls: 'ml-sub-text ml-keep', attr: { placeholder: 'A step, with its own date: outline to Fernando' } });
+    const ti = addRow.createEl('input', { type: 'text', cls: 'ml-sub-text ml-keep', attr: { placeholder: 'A step, with its own date: outline to the editors' } });
     const de = dateEntry(addRow, 'dec 10');
     de.input.addClass('ml-keep');
     const b = addRow.createEl('button', { cls: 'ml-strip-btn', text: 'Add' });

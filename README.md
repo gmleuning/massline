@@ -8,26 +8,26 @@ Version 1.0.0. Spun off from the writing-desk plugin corpus.o (formerly CORE). I
 
 ## The list
 
-The list is kept in one markdown note, `_Dome/_Massline/0_MASSLINE.md` by default:
+The list is kept in one markdown note, `Massline.md` by default. It is made the first time you add something:
 
 ```markdown
 # Massline
 
 > [!danger]+ Cadre — 2 of 10 slots filled
-> - [ ] `2026-12-01` Email Vernadette, Patty, Fernando ^m-3f9a
-> - [ ] Perec Zine
+> - [ ] `2026-12-01` Send the chapter to the editors ^m-3f9a
+> - [ ] Plan the reading group
 
 ## Dated
 
-- [ ] `2027-01-02 20:00` University of Kentucky
+- [ ] `2027-01-02 20:00` Grant application
 
 ## Undated
 
-- [ ] Camouflage Article
+- [ ] Article on harbour walls
 
 ## Finished
 
-- [x] `2026-12-05` email veda about the archive
+- [x] `2026-12-05` Ask about the archive
 ```
 
 - Lines in the callout are the cadre. The rest are the Massline, dated items first, then undated ones. Finished items are dated by the day they were finished.
@@ -36,7 +36,7 @@ The list is kept in one markdown note, `_Dome/_Massline/0_MASSLINE.md` by defaul
 
 ## The Massline tab
 
-Open it with the ribbon icon (a list with checks) or the command **Massline: Open the Massline**.
+Open it with the ribbon icon (a list with checks) or the command **Massline: Open the list**.
 
 - **Add:** type the item, with an optional date in the second box, and press Enter. Dates are loose: `today`, `tom`, `+3`, `fri`, `dec 3`, `3 dec`, `12/3`, `1203`, `2026-12-03`, `12월 3일`. A time can follow: `dec 3 14:00`, `tom 9am`, `nov 1 at 3pm`. A time alone means today. The box beside it shows how the date was read.
 - **The circle** on the left promotes an item to the cadre, or sends it back. A full cadre refuses.
@@ -49,7 +49,7 @@ Open it with the ribbon icon (a list with checks) or the command **Massline: Ope
 
 ## An item's page
 
-Pages are made in `_Dome/_Massline/Items/`, named after the item. A page is an ordinary note. At its top is a strip with:
+Pages are made in the `Massline items` folder, named after the item. A page is an ordinary note. At its top is a strip with:
 
 - **The title.** Click to edit it. Pressing Enter or clicking away changes the line in the list and renames the page.
 - **The cadre circle, the date and Done**, as in the list. A finished item shows when it was finished, with Undo. A page whose item was dropped offers *Put it back on the Massline*.
@@ -64,10 +64,10 @@ The page keeps what it knows in its properties:
 massline: m-3f9a
 attached:
   - desk:applications
-  - "[[_Dome/_Projects/PPFP Letter Thank-Yous/_PPFPLetterThankYousDesk]]"
+  - "[[Projects/Edited volume/_EditedVolumeDesk]]"
 subdeadlines:
   - "[x] 2026-12-09 14:00 draft"
-  - "[ ] 2026-12-20 thank-you to Patty"
+  - "[ ] 2026-12-20 revisions back"
 cssclasses:
   - massline-item
 ```
@@ -78,14 +78,14 @@ cssclasses:
 
 ## Commands
 
-- **Open the Massline**
+- **Open the list**
 - **Open an item's page**: pick an item, and its page opens (made if it has none).
-- **Attach this note to a Massline item**: pick an item, and the note you are in is attached to it.
+- **Attach this note to an item**: pick an item, and the note you are in is attached to it.
 
 ## Settings
 
-- **Massline file**: the list note.
-- **Item pages folder**: where pages are made.
+- **Massline file**: the list note. Default `Massline.md`.
+- **Item pages folder**: where pages are made. Default `Massline items`.
 - **Cadre size**: 10 by default.
 - **Hide properties on item pages**
 
@@ -105,4 +105,14 @@ For other plugins, the list is available at `app.plugins.getPlugin('massline').a
 
 ## Install
 
-Copy `main.js`, `manifest.json` and `styles.css` into `.obsidian/plugins/massline/` in the vault. Enable **Massline** under Settings → Community plugins. If corpus.o is installed, reload Obsidian once afterwards so it finds the plugin.
+From Obsidian: Settings → Community plugins → Browse, search for **Massline**, install and enable it.
+
+By hand: download `main.js`, `manifest.json` and `styles.css` from the latest release into `.obsidian/plugins/massline/` in the vault, then enable **Massline** under Settings → Community plugins.
+
+If corpus.o is installed, reload Obsidian once after enabling Massline so corpus.o finds it.
+
+Massline works on desktop and mobile. It makes no network requests and reads and writes only notes inside the vault.
+
+## License
+
+[MIT](LICENSE)
