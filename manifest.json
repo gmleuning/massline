@@ -1,0 +1,9 @@
+{
+  "id": "massline",
+  "name": "Massline",
+  "version": "1.0.0",
+  "minAppVersion": "1.5.0",
+  "description": "The Massline and the cadre of ten: one endless list in a markdown file, each item with its own page for notes, attachments and sub-deadlines.",
+  "author": "Grant Leuning",
+  "isDesktopOnly": false
+}
